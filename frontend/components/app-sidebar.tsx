@@ -48,6 +48,7 @@ export function AppSidebar({
   const isAdmin = currentStaff.role === 'ADMINISTRATOR';
   const isPhysician = currentStaff.role === 'PHYSICIAN';
   const isLabUser = currentStaff.role === 'LABORATORY_USER';
+  const isTriageNurse = currentStaff.role === 'TRIAGE_NURSE';
 
   // Role-Segmented Navigation Items
   const staffNav = React.useMemo(() => {
@@ -161,7 +162,52 @@ export function AppSidebar({
       ];
     }
 
-    // 4. RECEPTIONIST NAVIGATION (DEFAULT FRONT DESK)
+    // 4. TRIAGE NURSE NAVIGATION (Outpatient Triage, Admissions & Bay Allocation)
+    if (isTriageNurse) {
+      return [
+        {
+          title: "Triage & Admissions",
+          url: "/",
+          icon: Activity,
+          isActive: true,
+          items: [
+            {
+              title: "Triage Overview & Queue",
+              url: "/",
+            },
+            {
+              title: "Patient Registry & Vitals",
+              url: "/patients",
+            },
+          ],
+        },
+        {
+          title: "Outpatient Queue",
+          url: "/appointments",
+          icon: Calendar,
+          isActive: true,
+          items: [
+            {
+              title: "Daily Triage & Schedule",
+              url: "/appointments",
+            },
+          ],
+        },
+        {
+          title: "Triage Bays & Rooms",
+          url: "/rooms",
+          icon: Building2,
+          items: [
+            {
+              title: "Hospital Rooms & Capacity",
+              url: "/rooms",
+            },
+          ],
+        },
+      ];
+    }
+
+    // 5. RECEPTIONIST NAVIGATION (DEFAULT FRONT DESK)
     return [
       {
         title: "Front Desk & Admissions",
@@ -203,7 +249,7 @@ export function AppSidebar({
         ],
       },
     ];
-  }, [isAdmin, isPhysician, isLabUser]);
+  }, [isAdmin, isPhysician, isLabUser, isTriageNurse]);
 
   const patientNav = [
     {

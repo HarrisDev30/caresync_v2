@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   Users,
+  Activity,
   ShieldCheck,
   ShieldAlert,
   UserPlus,
@@ -82,6 +83,10 @@ const DEPARTMENT_PRESETS: Record<StaffRole, string[]> = {
   RECEPTIONIST: [
     'Front Desk & Triage Admissions',
     'Outpatient Intake & Scheduling',
+  ],
+  TRIAGE_NURSE: [
+    'Emergency & Triage Bay',
+    'Outpatient Intake & Rapid Vitals',
   ],
   LABORATORY_USER: [
     'Diagnostic Laboratory & Pathology',
@@ -257,6 +262,16 @@ export default function UsersGovernancePage() {
           >
             <Beaker className="size-3" />
             <span>Laboratory User</span>
+          </Badge>
+        );
+      case 'TRIAGE_NURSE':
+        return (
+          <Badge
+            variant="outline"
+            className="gap-1.5 text-xs font-medium bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30"
+          >
+            <Activity className="size-3" />
+            <span>Triage Nurse</span>
           </Badge>
         );
       case 'ADMINISTRATOR':
@@ -547,6 +562,9 @@ export default function UsersGovernancePage() {
                   <TabsTrigger value="PHYSICIAN" className="text-sm px-3.5 py-1.5 font-medium cursor-pointer">
                     Physicians
                   </TabsTrigger>
+                  <TabsTrigger value="TRIAGE_NURSE" className="text-sm px-3.5 py-1.5 font-medium cursor-pointer">
+                    Triage
+                  </TabsTrigger>
                   <TabsTrigger value="RECEPTIONIST" className="text-sm px-3.5 py-1.5 font-medium cursor-pointer">
                     Reception
                   </TabsTrigger>
@@ -795,6 +813,7 @@ export default function UsersGovernancePage() {
                 {(
                   [
                     { id: 'PHYSICIAN', label: 'Physician (Doctor)' },
+                    { id: 'TRIAGE_NURSE', label: 'Triage Nurse (RN)' },
                     { id: 'RECEPTIONIST', label: 'Receptionist' },
                     { id: 'LABORATORY_USER', label: 'Laboratory User' },
                     { id: 'ADMINISTRATOR', label: 'Administrator' },

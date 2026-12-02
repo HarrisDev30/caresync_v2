@@ -34,6 +34,7 @@ import {
   PatientMedication,
   DischargeSummary,
   StaffUser,
+  PatientVital,
 } from '@/types';
 import {
   Dialog,
@@ -63,6 +64,8 @@ import {
   createConsultation,
   finalizeConsultation,
   submitConsultationCorrection,
+  getStoredPatientVitals,
+  saveStoredPatientVital,
   getStoredMedications,
   createPrescription,
   dischargePatient,
@@ -198,6 +201,7 @@ export function PatientChartModal({
   const [isLoadingNotes, setIsLoadingNotes] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [historyVitals, setHistoryVitals] = useState<PatientVital[]>([]);
 
   // Medications & E-Prescriptions State
   const [medications, setMedications] = useState<PatientMedication[]>([]);
@@ -257,6 +261,7 @@ export function PatientChartModal({
   }, []);
 
   const isPhysician = mounted && currentUser.role === 'PHYSICIAN';
+  const isClinicalStaff = mounted && (currentUser.role === 'TRIAGE_NURSE' || currentUser.role === 'PHYSICIAN');
 
   // Safe Medical Record Correction / Addendum State [FE-602]
   const [amendingNoteId, setAmendingNoteId] = useState<string | null>(null);
@@ -277,6 +282,7 @@ export function PatientChartModal({
     // Load Medications & Discharge Summary
     setMedications(getStoredMedications(patient.id));
     setDischargeSummary(getStoredDischargeSummary(patient.id));
+    const localVitals = getStoredPatientVitals(patient.id);
 
     setIsLoadingNotes(true);
     fetchConsultations(patient.id)
@@ -289,9 +295,56 @@ export function PatientChartModal({
             (patient.fullName.includes('Eleanor') && (n.patientId === 'p-1' || n.patientId === 'MRN-90214')),
         );
         setConsultations(filtered);
+
+        const consultationVitals: PatientVital[] = filtered
+          .filter((n) => n.vitalSigns && n.vitalSigns.bloodPressureSystolic)
+          .map((n) => ({
+            id: `vit-con-${n.id}`,
+            recordedAt: n.createdAt || new Date().toISOString(),
+            bloodPressure: `${n.vitalSigns!.bloodPressureSystolic}/${n.vitalSigns!.bloodPressureDiastolic} mmHg`,
+            heartRate: n.vitalSigns!.heartRate || 72,
+            oxygenSaturation: n.vitalSigns!.oxygenSaturation || 98,
+            temperature: n.vitalSigns!.temperatureCelsius ? parseFloat(((n.vitalSigns!.temperatureCelsius * 9/5) + 32).toFixed(1)) : 98.6,
+            respiratoryRate: n.vitalSigns!.respiratoryRate || 16,
+            notes: `Recorded during clinical encounter: ${n.chiefComplaint || 'Consultation'}`,
+          }));
+
+        const baselineVitals = (patient.fullName.includes('Eleanor') && localVitals.length === 0 && consultationVitals.length === 0) 
+          ? ELEANOR_VITALS 
+          : [];
+
+        const allVitals = [...localVitals, ...consultationVitals, ...baselineVitals];
+        setHistoryVitals(allVitals);
+
+        if (allVitals.length > 0) {
+          const latest = allVitals[0];
+          const bpParts = latest.bloodPressure?.split('/') || [];
+          const sys = bpParts[0]?.trim() || '';
+          const dia = bpParts[1]?.replace(/[^0-9]/g, '')?.trim() || '';
+          setSystolic(sys || '120');
+          setDiastolic(dia || '80');
+          setHeartRate(latest.heartRate ? String(latest.heartRate) : '72');
+          setOxygenSaturation(latest.oxygenSaturation ? String(latest.oxygenSaturation) : '98');
+          if (latest.temperature) {
+            const tempC = latest.temperature > 50 ? ((latest.temperature - 32) * 5/9).toFixed(1) : latest.temperature.toFixed(1);
+            setTemperature(tempC);
+          } else {
+            setTemperature('36.8');
+          }
+          setRespiratoryRate(latest.respiratoryRate ? String(latest.respiratoryRate) : '16');
+          setWeightKg(latest.weightKg ? String(latest.weightKg) : '68.5');
+        } else {
+          setSystolic('');
+          setDiastolic('');
+          setHeartRate('');
+          setOxygenSaturation('');
+          setTemperature('');
+          setRespiratoryRate('');
+          setWeightKg('');
+        }
       })
       .catch(() => {
-        // Fallback to empty
+        setHistoryVitals(localVitals);
       })
       .finally(() => {
         setIsLoadingNotes(false);
@@ -330,6 +383,33 @@ export function PatientChartModal({
     patient?.allergies || [],
     rxName,
   );
+
+  const handleRecordVitals = () => {
+    if (!isClinicalStaff) {
+      showNotice('error', 'Clinical authority restricted: Only licensed Triage Nurses and Physicians may record vital signs.');
+      return;
+    }
+    if (!systolic || !diastolic) {
+      showNotice('error', 'Please enter at least Systolic and Diastolic blood pressure readings.');
+      return;
+    }
+
+    const newVital: PatientVital = {
+      id: `vit-${Date.now()}`,
+      recordedAt: new Date().toISOString(),
+      bloodPressure: `${systolic}/${diastolic} mmHg`,
+      heartRate: heartRate ? parseInt(heartRate, 10) : 72,
+      oxygenSaturation: oxygenSaturation ? parseInt(oxygenSaturation, 10) : 98,
+      temperature: temperature ? parseFloat(((parseFloat(temperature) * 9/5) + 32).toFixed(1)) : 98.6,
+      respiratoryRate: respiratoryRate ? parseInt(respiratoryRate, 10) : 16,
+      weightKg: weightKg ? parseFloat(weightKg) : undefined,
+      notes: `Intake vitals recorded by ${currentUser.fullName} (${currentUser.role}).`,
+    };
+
+    saveStoredPatientVital(patient.id, newVital);
+    setHistoryVitals((prev) => [newVital, ...prev]);
+    showNotice('success', `Intake vitals recorded for ${patient.fullName}: ${systolic}/${diastolic} mmHg, ${heartRate || 72} bpm.`);
+  };
 
   // Issue E-Prescription Handler
   const handleIssuePrescription = async (e: React.FormEvent) => {
@@ -583,7 +663,7 @@ export function PatientChartModal({
         .slice(0, 2)
     : 'PT';
 
-  const historyVitals = patient.fullName.includes('Eleanor') ? ELEANOR_VITALS : [];
+  // historyVitals is dynamically loaded per patient
 
   return (
     <>
@@ -1500,6 +1580,15 @@ export function PatientChartModal({
                   <span className="text-[11px] text-muted-foreground font-normal">Standard Outpatient Protocol</span>
                 </div>
 
+                {!isClinicalStaff && (
+                  <div className="flex items-center gap-2 p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/20 text-xs text-amber-800 dark:text-amber-300">
+                    <Lock className="size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                    <span>
+                      Vital sign measurement and telemetry recording are restricted to clinical staff (Triage Nurse, Attending Physician). Receptionist and administrative accounts have read-only viewing privileges.
+                    </span>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 text-xs">
                   {/* Systolic BP */}
                   <div className="space-y-1">
@@ -1509,6 +1598,7 @@ export function PatientChartModal({
                     </label>
                     <Input
                       type="number"
+                      disabled={!isClinicalStaff}
                       value={systolic}
                       onChange={(e) => setSystolic(e.target.value)}
                       className="h-9 font-mono text-sm bg-background border-border"
@@ -1524,6 +1614,7 @@ export function PatientChartModal({
                     </label>
                     <Input
                       type="number"
+                      disabled={!isClinicalStaff}
                       value={diastolic}
                       onChange={(e) => setDiastolic(e.target.value)}
                       className="h-9 font-mono text-sm bg-background border-border"
@@ -1541,6 +1632,7 @@ export function PatientChartModal({
                     </label>
                     <Input
                       type="number"
+                      disabled={!isClinicalStaff}
                       value={heartRate}
                       onChange={(e) => setHeartRate(e.target.value)}
                       className="h-9 font-mono text-sm bg-background border-border"
@@ -1561,6 +1653,7 @@ export function PatientChartModal({
                     </label>
                     <Input
                       type="number"
+                      disabled={!isClinicalStaff}
                       value={oxygenSaturation}
                       onChange={(e) => setOxygenSaturation(e.target.value)}
                       className="h-9 font-mono text-sm bg-background border-border"
@@ -1582,6 +1675,7 @@ export function PatientChartModal({
                     <Input
                       type="number"
                       step="0.1"
+                      disabled={!isClinicalStaff}
                       value={temperature}
                       onChange={(e) => setTemperature(e.target.value)}
                       className="h-9 font-mono text-sm bg-background border-border"
@@ -1600,6 +1694,7 @@ export function PatientChartModal({
                     </label>
                     <Input
                       type="number"
+                      disabled={!isClinicalStaff}
                       value={respiratoryRate}
                       onChange={(e) => setRespiratoryRate(e.target.value)}
                       className="h-9 font-mono text-sm bg-background border-border"
@@ -1619,6 +1714,7 @@ export function PatientChartModal({
                     <Input
                       type="number"
                       step="0.1"
+                      disabled={!isClinicalStaff}
                       value={weightKg}
                       onChange={(e) => setWeightKg(e.target.value)}
                       className="h-9 font-mono text-sm bg-background border-border"
@@ -1630,7 +1726,19 @@ export function PatientChartModal({
                   </div>
                 </div>
 
-                <div className="pt-2 flex justify-end">
+                <div className="pt-2 flex items-center justify-end gap-2">
+                  {isClinicalStaff && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={handleRecordVitals}
+                      className="h-8 text-xs gap-1.5 cursor-pointer bg-emerald-600 hover:bg-emerald-700 text-white font-medium shadow-xs"
+                    >
+                      <Activity className="size-3.5" />
+                      <span>Record Intake Vitals</span>
+                    </Button>
+                  )}
+                  {isPhysician && (
                   <Button
                     type="button"
                     size="sm"
@@ -1643,11 +1751,12 @@ export function PatientChartModal({
                     <Sparkles className="size-3.5" />
                     <span>Apply Vitals to SOAP Note</span>
                   </Button>
+                  )}
                 </div>
               </div>
 
               {/* Baseline & Historic Trajectory */}
-              {historyVitals.length > 0 && (
+              {historyVitals.length > 0 ? (
                 <div className="border border-border rounded-xl p-4 bg-card shadow-xs space-y-3">
                   <div className="flex items-center justify-between border-b border-border pb-2">
                     <span className="font-semibold text-xs text-foreground">
@@ -1699,6 +1808,11 @@ export function PatientChartModal({
                       </div>
                     ))}
                   </div>
+                </div>
+              ) : (
+                <div className="border border-dashed border-border rounded-xl p-6 text-center text-xs text-muted-foreground bg-muted/10 space-y-1">
+                  <p className="font-medium text-foreground">No prior vitals trajectory on record</p>
+                  <p>Use the intake form above and click &quot;Record Intake Vitals&quot; to establish patient baseline telemetry.</p>
                 </div>
               )}
             </TabsContent>
@@ -1996,7 +2110,7 @@ export function PatientChartModal({
                   </Badge>
                 </div>
 
-                {patient.status === 'Discharged' || dischargeSummary ? (
+                {dischargeSummary ? (
                   <div className="p-4 rounded-xl border border-emerald-500/30 bg-emerald-500/5 space-y-3 text-xs">
                     <div className="flex items-center justify-between text-emerald-800 dark:text-emerald-300 font-semibold border-b border-emerald-500/20 pb-2">
                       <span className="flex items-center gap-1.5">
@@ -2004,43 +2118,55 @@ export function PatientChartModal({
                         Patient Formally Discharged from Clinical Care
                       </span>
                       <span className="font-mono text-[11px]">
-                        {dischargeSummary?.dischargedAt ? new Date(dischargeSummary.dischargedAt).toLocaleDateString() : 'Discharge Confirmed'}
+                        {dischargeSummary.dischargedAt ? new Date(dischargeSummary.dischargedAt).toLocaleDateString() : 'Discharge Confirmed'}
                       </span>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                       <div>
                         <span className="text-muted-foreground block text-[11px]">Clinical Disposition</span>
-                        <strong className="text-foreground">{dischargeSummary?.disposition || 'Routine Outpatient Release'}</strong>
+                        <strong className="text-foreground">{dischargeSummary.disposition || 'Routine Outpatient Release'}</strong>
                       </div>
                       <div>
                         <span className="text-muted-foreground block text-[11px]">Authorizing Clinician</span>
-                        <strong className="text-foreground">{dischargeSummary?.dischargedBy || attendingPhysician}</strong>
+                        <strong className="text-foreground">{dischargeSummary.dischargedBy || attendingPhysician}</strong>
                       </div>
                       <div className="col-span-2">
                         <span className="text-muted-foreground block text-[11px]">Clinical Discharge Notes</span>
                         <p className="text-foreground leading-relaxed">
-                          {dischargeSummary?.dischargeNotes || 'Patient evaluated and cleared for outpatient recovery.'}
+                          {dischargeSummary.dischargeNotes || 'Patient evaluated and cleared for outpatient recovery.'}
                         </p>
                       </div>
                       <div className="col-span-2">
                         <span className="text-muted-foreground block text-[11px]">Follow-Up Plan</span>
                         <p className="text-foreground leading-relaxed">
-                          {dischargeSummary?.followUpInstructions || 'Routine follow-up in 2-4 weeks or as symptoms dictate.'}
+                          {dischargeSummary.followUpInstructions || 'Routine follow-up in 2-4 weeks or as symptoms dictate.'}
                         </p>
                       </div>
                     </div>
 
-                    <div className="pt-2 flex justify-end">
-                      <Button
-                        size="sm"
-                        onClick={() => setIsExportModalOpen(true)}
-                        className="h-8 text-xs gap-1.5 cursor-pointer bg-emerald-600 hover:bg-emerald-700 text-white"
-                      >
-                        <FileText className="size-3.5" />
-                        <span>Export Certified Discharge EHR Record</span>
-                      </Button>
+                    {isPhysician && (
+                      <div className="pt-2 flex justify-end">
+                        <Button
+                          size="sm"
+                          onClick={() => setIsExportModalOpen(true)}
+                          className="h-8 text-xs gap-1.5 cursor-pointer bg-emerald-600 hover:bg-emerald-700 text-white"
+                        >
+                          <FileText className="size-3.5" />
+                          <span>Export Certified Discharge EHR Record</span>
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                ) : patient.status === 'Discharged' ? (
+                  <div className="p-4 rounded-xl border border-emerald-500/20 bg-muted/20 space-y-2 text-xs">
+                    <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 font-medium">
+                      <CheckCircle2 className="size-4" />
+                      <span>Patient Recorded as Discharged</span>
                     </div>
+                    <p className="text-muted-foreground">
+                      No formal digital discharge summary was archived for this prior clinical encounter.
+                    </p>
                   </div>
                 ) : !isPhysician ? (
                   <div className="border border-border rounded-xl p-5 bg-muted/20 text-center space-y-1.5 shadow-xs">

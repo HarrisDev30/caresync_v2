@@ -160,7 +160,7 @@ export class PatientsService {
 
     // Role-based access control on sensitive contact details
     const canViewFullDetails =
-      role === UserRole.PHYSICIAN || role === UserRole.RECEPTIONIST || role === UserRole.ADMINISTRATOR;
+      role === UserRole.PHYSICIAN || role === UserRole.RECEPTIONIST || role === UserRole.ADMINISTRATOR || role === UserRole.TRIAGE_NURSE;
 
     let contact: any = null;
 

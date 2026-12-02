@@ -335,7 +335,7 @@ export interface UpdateRoomInput {
   notes?: string;
 }
 
-export type StaffRole = 'PHYSICIAN' | 'RECEPTIONIST' | 'LABORATORY_USER' | 'ADMINISTRATOR';
+export type StaffRole = 'PHYSICIAN' | 'RECEPTIONIST' | 'LABORATORY_USER' | 'ADMINISTRATOR' | 'TRIAGE_NURSE';
 
 export interface StaffAccount {
   id: string;

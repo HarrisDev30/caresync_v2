@@ -69,6 +69,14 @@ export const STAFF_PRESETS: StaffUser[] = [
     department: 'IT & Compliance',
   },
   {
+    id: 'u-8',
+    email: 'joyce.ramirez@caresync.org',
+    fullName: 'Nurse Joyce Ramirez, RN',
+    role: 'TRIAGE_NURSE',
+    department: 'Emergency & Triage Bay',
+  },
+
+  {
     id: 'p-1',
     email: 'eleanor.vance@patient.caresync.org',
     fullName: 'Eleanor Vance',
@@ -1567,7 +1575,7 @@ export async function fetchPatientPortalData(mrn = 'MRN-90214') {
     },
     appointments,
     labOrders,
-    vitals: ELEANOR_VITALS,
+    vitals: getStoredPatientVitals(patient?.id),
     medications: getStoredMedications(patient?.id),
   };
 }
@@ -1575,6 +1583,7 @@ export async function fetchPatientPortalData(mrn = 'MRN-90214') {
 export const MEDICATIONS_STORAGE_KEY = 'caresync_local_medications';
 export const DISCHARGES_STORAGE_KEY = 'caresync_local_discharges';
 export const AUDIT_LOGS_STORAGE_KEY = 'caresync_local_audit_logs';
+export const VITALS_STORAGE_KEY = 'caresync_local_vitals';
 
 export function getStoredAuditLogs(): AuditLogEntry[] {
   if (typeof window === 'undefined') return [...INITIAL_AUDIT_LOGS];
@@ -1615,25 +1624,63 @@ export function recordAuditLogEntry(entry: Omit<AuditLogEntry, 'id' | 'timestamp
 }
 
 export function getStoredMedications(patientId?: string): PatientMedication[] {
-  if (typeof window === 'undefined') return [...ELEANOR_MEDICATIONS];
+  if (typeof window === 'undefined') {
+    return patientId && (patientId === 'p-1' || patientId === 'MRN-90214') ? [...ELEANOR_MEDICATIONS] : [];
+  }
+  if (!patientId) return [];
   try {
-    const saved = localStorage.getItem(MEDICATIONS_STORAGE_KEY);
+    const key = `${MEDICATIONS_STORAGE_KEY}_${patientId}`;
+    const saved = localStorage.getItem(key);
     if (saved) {
       const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed;
-      }
+      if (Array.isArray(parsed)) return parsed;
+    }
+    if (patientId === 'p-1' || patientId === 'MRN-90214') {
+      return [...ELEANOR_MEDICATIONS];
     }
   } catch {
     // fallback
   }
-  return [...ELEANOR_MEDICATIONS];
+  return [];
 }
 
-export function saveStoredMedications(meds: PatientMedication[]): void {
+export function saveStoredMedications(meds: PatientMedication[], patientId?: string): void {
   if (typeof window === 'undefined') return;
   try {
-    localStorage.setItem(MEDICATIONS_STORAGE_KEY, JSON.stringify(meds));
+    const key = patientId ? `${MEDICATIONS_STORAGE_KEY}_${patientId}` : MEDICATIONS_STORAGE_KEY;
+    localStorage.setItem(key, JSON.stringify(meds));
+  } catch {
+    // ignore
+  }
+}
+
+export function getStoredPatientVitals(patientId?: string): PatientVital[] {
+  if (typeof window === 'undefined') {
+    return patientId && (patientId === 'p-1' || patientId === 'MRN-90214') ? [...ELEANOR_VITALS] : [];
+  }
+  if (!patientId) return [];
+  try {
+    const key = `${VITALS_STORAGE_KEY}_${patientId}`;
+    const saved = localStorage.getItem(key);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed)) return parsed;
+    }
+    if (patientId === 'p-1' || patientId === 'MRN-90214') {
+      return [...ELEANOR_VITALS];
+    }
+  } catch {
+    // fallback
+  }
+  return [];
+}
+
+export function saveStoredPatientVital(patientId: string, vital: PatientVital): void {
+  if (typeof window === 'undefined' || !patientId) return;
+  try {
+    const current = getStoredPatientVitals(patientId);
+    const updated = [vital, ...current];
+    localStorage.setItem(`${VITALS_STORAGE_KEY}_${patientId}`, JSON.stringify(updated));
   } catch {
     // ignore
   }
@@ -1657,9 +1704,9 @@ export async function createPrescription(
     status: 'Active',
   };
 
-  const current = getStoredMedications();
+  const current = getStoredMedications(input.patientId);
   const updated = [newMed, ...current];
-  saveStoredMedications(updated);
+  saveStoredMedications(updated, input.patientId);
 
   recordAuditLogEntry({
     action: 'PRESCRIPTION_ISSUED',
@@ -1681,12 +1728,27 @@ export async function createPrescription(
   return { success: true, data: newMed };
 }
 
+export const SOFIA_DISCHARGE_SUMMARY: DischargeSummary = {
+  patientId: 'p-3',
+  dischargedAt: '2026-09-02T16:45:00Z',
+  dischargedBy: 'Dr. Sarah Chen, MD',
+  disposition: 'Home / Self-Care',
+  dischargeNotes: 'Patient completed observation protocol for acute allergic reaction. Symptoms resolved following oral antihistamine administration. Telemetry vitals stable over 4 hours of observation.',
+  followUpInstructions: 'Follow up with allergy & immunology specialist within 2 weeks. Maintain active epinephrine auto-injector on hand at all times.',
+  reconciliationCompleted: true,
+};
+
 export function getStoredDischargeSummary(patientId: string): DischargeSummary | null {
-  if (typeof window === 'undefined') return null;
+  if (typeof window === 'undefined') {
+    return (patientId === 'p-3' || patientId === 'MRN-91042') ? SOFIA_DISCHARGE_SUMMARY : null;
+  }
   try {
     const saved = localStorage.getItem(`${DISCHARGES_STORAGE_KEY}_${patientId}`);
     if (saved) {
       return JSON.parse(saved);
+    }
+    if (patientId === 'p-3' || patientId === 'MRN-91042') {
+      return SOFIA_DISCHARGE_SUMMARY;
     }
   } catch {
     // fallback
@@ -2330,6 +2392,21 @@ export async function submitConsultationCorrection(
 export const STAFF_DIRECTORY_STORAGE_KEY = 'caresync_staff_directory_v1';
 
 export const DEFAULT_STAFF_DIRECTORY: StaffAccount[] = [
+  {
+    id: 'u-8',
+    email: 'joyce.ramirez@caresync.org',
+    firstName: 'Joyce',
+    lastName: 'Ramirez',
+    fullName: 'Nurse Joyce Ramirez, RN',
+    role: 'TRIAGE_NURSE',
+    department: 'Emergency & Triage Bay',
+    licenseNumber: 'RN-CA-99412',
+    isActive: true,
+    sessionLocked: false,
+    lastActiveAt: '2026-10-19T11:58:00Z',
+    createdAt: '2025-02-15T08:00:00Z',
+  },
+
   {
     id: 'u-1',
     email: 'sarah.chen@caresync.org',

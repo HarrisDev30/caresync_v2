@@ -25,6 +25,7 @@ export class AnalyticsController {
     UserRole.PHYSICIAN,
     UserRole.RECEPTIONIST,
     UserRole.LABORATORY_USER,
+    UserRole.TRIAGE_NURSE,
   )
   @ApiOperation({ summary: 'Get real-time hospital bed and examination room census' })
   @ApiResponse({
@@ -47,6 +48,7 @@ export class AnalyticsController {
     UserRole.PHYSICIAN,
     UserRole.RECEPTIONIST,
     UserRole.LABORATORY_USER,
+    UserRole.TRIAGE_NURSE,
   )
   @ApiOperation({ summary: 'Get overall hospital throughput and flow metrics' })
   @ApiResponse({
@@ -68,6 +70,7 @@ export class AnalyticsController {
     UserRole.ADMINISTRATOR,
     UserRole.PHYSICIAN,
     UserRole.LABORATORY_USER,
+    UserRole.TRIAGE_NURSE,
   )
   @ApiOperation({ summary: 'Get Diagnostic Turnaround Time (TAT) and category volume' })
   @ApiResponse({

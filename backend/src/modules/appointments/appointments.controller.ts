@@ -27,7 +27,7 @@ export class AppointmentsController {
   constructor(private readonly appointmentsService: AppointmentsService) {}
 
   @Post()
-  @Roles(UserRole.ADMINISTRATOR, UserRole.RECEPTIONIST, UserRole.PHYSICIAN)
+  @Roles(UserRole.ADMINISTRATOR, UserRole.RECEPTIONIST, UserRole.PHYSICIAN, UserRole.TRIAGE_NURSE)
   @AuditedAction({ action: AuditAction.APPOINTMENT_SCHEDULED, resource: 'appointments' })
   @ApiOperation({ summary: 'Book new clinical consultation appointment' })
   @ApiResponse({ status: 201, description: 'Appointment scheduled successfully' })
@@ -41,7 +41,7 @@ export class AppointmentsController {
   }
 
   @Get()
-  @Roles(UserRole.ADMINISTRATOR, UserRole.RECEPTIONIST, UserRole.PHYSICIAN)
+  @Roles(UserRole.ADMINISTRATOR, UserRole.RECEPTIONIST, UserRole.PHYSICIAN, UserRole.TRIAGE_NURSE)
   @ApiOperation({ summary: 'Filter and list appointments' })
   async findAll(@Query() query: AppointmentQueryDto) {
     const data = await this.appointmentsService.findAll(query);
@@ -52,7 +52,7 @@ export class AppointmentsController {
   }
 
   @Get(':id')
-  @Roles(UserRole.ADMINISTRATOR, UserRole.RECEPTIONIST, UserRole.PHYSICIAN)
+  @Roles(UserRole.ADMINISTRATOR, UserRole.RECEPTIONIST, UserRole.PHYSICIAN, UserRole.TRIAGE_NURSE)
   @ApiOperation({ summary: 'Get appointment details by ID' })
   async findOne(@Param('id', ParseUUIDPipe) id: string) {
     const data = await this.appointmentsService.findById(id);
@@ -63,7 +63,7 @@ export class AppointmentsController {
   }
 
   @Put(':id')
-  @Roles(UserRole.ADMINISTRATOR, UserRole.RECEPTIONIST, UserRole.PHYSICIAN)
+  @Roles(UserRole.ADMINISTRATOR, UserRole.RECEPTIONIST, UserRole.PHYSICIAN, UserRole.TRIAGE_NURSE)
   @AuditedAction({ action: AuditAction.APPOINTMENT_UPDATED, resource: 'appointments' })
   @ApiOperation({ summary: 'Update appointment details or status' })
   async update(
@@ -79,7 +79,7 @@ export class AppointmentsController {
   }
 
   @Post(':id/cancel')
-  @Roles(UserRole.ADMINISTRATOR, UserRole.RECEPTIONIST, UserRole.PHYSICIAN)
+  @Roles(UserRole.ADMINISTRATOR, UserRole.RECEPTIONIST, UserRole.PHYSICIAN, UserRole.TRIAGE_NURSE)
   @AuditedAction({ action: AuditAction.APPOINTMENT_CANCELLED, resource: 'appointments' })
   @ApiOperation({ summary: 'Cancel appointment' })
   async cancel(

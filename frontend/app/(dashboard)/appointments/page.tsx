@@ -245,7 +245,7 @@ export default function AppointmentsPage() {
             </kbd>
           </Button>
 
-          {mounted && (currentUser.role === 'RECEPTIONIST' || currentUser.role === 'ADMINISTRATOR') && (
+          {mounted && (currentUser.role === 'RECEPTIONIST' || currentUser.role === 'ADMINISTRATOR' || currentUser.role === 'TRIAGE_NURSE') && (
             <Button
               onClick={() => setIsModalOpen(true)}
               size="sm"

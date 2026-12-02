@@ -30,7 +30,7 @@ export class PatientsController {
   constructor(private readonly patientsService: PatientsService) {}
 
   @Post()
-  @Roles(UserRole.ADMINISTRATOR, UserRole.RECEPTIONIST, UserRole.PHYSICIAN)
+  @Roles(UserRole.ADMINISTRATOR, UserRole.RECEPTIONIST, UserRole.PHYSICIAN, UserRole.TRIAGE_NURSE)
   @AuditedAction({ action: AuditAction.PATIENT_RECORD_CREATED, resource: 'patients' })
   @ApiOperation({ summary: 'Register a new patient and encrypt PHI at rest' })
   @ApiResponse({ status: 201, description: 'Patient registered successfully' })
@@ -49,6 +49,7 @@ export class PatientsController {
     UserRole.RECEPTIONIST,
     UserRole.PHYSICIAN,
     UserRole.LABORATORY_USER,
+    UserRole.TRIAGE_NURSE,
   )
   @AuditedAction({ action: AuditAction.PATIENT_RECORD_VIEWED, resource: 'patients' })
   @ApiOperation({ summary: 'Search and list patient records' })
@@ -66,6 +67,7 @@ export class PatientsController {
     UserRole.RECEPTIONIST,
     UserRole.PHYSICIAN,
     UserRole.LABORATORY_USER,
+    UserRole.TRIAGE_NURSE,
   )
   @AuditedAction({ action: AuditAction.PATIENT_RECORD_VIEWED, resource: 'patients' })
   @ApiOperation({ summary: 'Get patient profile with role-based masking' })
@@ -81,7 +83,7 @@ export class PatientsController {
   }
 
   @Put(':id')
-  @Roles(UserRole.ADMINISTRATOR, UserRole.RECEPTIONIST, UserRole.PHYSICIAN)
+  @Roles(UserRole.ADMINISTRATOR, UserRole.RECEPTIONIST, UserRole.PHYSICIAN, UserRole.TRIAGE_NURSE)
   @AuditedAction({ action: AuditAction.PATIENT_RECORD_UPDATED, resource: 'patients' })
   @ApiOperation({ summary: 'Update patient demographics' })
   async update(

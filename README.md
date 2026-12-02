@@ -52,3 +52,45 @@ flowchart TD
 - **Cache & Session Store**: Redis 7
 - **Password Hashing**: Argon2id
 - **Containerization**: Docker Compose
+
+## Quick Start (Local Setup)
+
+### Prerequisites
+- Node.js 20+
+- PostgreSQL 16+ (via Docker Compose or Neon Cloud `DATABASE_URL`)
+- Redis 7+ (optional — falls back to in-memory store in development if Redis is not running)
+
+### 1. Clone & Configure Environment
+```bash
+git clone https://github.com/HarrisDev30/caresync_v2.git
+cd caresync_v2
+cp backend/.env.example backend/.env
+```
+*(If using Neon or a remote PostgreSQL database, add `DATABASE_URL=...` to `backend/.env`. Otherwise, start local PostgreSQL & Redis with `docker compose up -d`.)*
+
+### 2. Start the Backend API (Port 3000)
+```bash
+cd backend
+npm install
+npm run seed
+npm run start:dev
+```
+- API Base URL: `http://localhost:3000/api/v1`
+- Swagger Docs: `http://localhost:3000/api/docs`
+
+### 3. Start the Frontend App (Port 3001)
+```bash
+cd frontend
+npm install
+npm run dev
+```
+- Clinical Dashboard: `http://localhost:3001`
+
+### Default Demo Accounts (Password: `CareSync@2026!`)
+| Role | Email |
+|---|---|
+| Physician | `sarah.chen@caresync.org` |
+| Triage Nurse | `joyce.ramirez@caresync.org` |
+| Receptionist | `maria.santos@caresync.org` |
+| Laboratory User | `elena.rostova@caresync.org` |
+| Administrator | `admin@caresync.org` |

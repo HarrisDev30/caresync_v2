@@ -188,7 +188,7 @@ export default function PatientsPage() {
             </Link>
           </Button>
 
-          {mounted && (currentUser.role === 'RECEPTIONIST' || currentUser.role === 'ADMINISTRATOR') && (
+          {mounted && (currentUser.role === 'RECEPTIONIST' || currentUser.role === 'ADMINISTRATOR' || currentUser.role === 'TRIAGE_NURSE') && (
             <Button
               onClick={() => setIsRegisterModalOpen(true)}
               size="sm"

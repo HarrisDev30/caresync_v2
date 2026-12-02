@@ -101,7 +101,7 @@ export default function DashboardLayout({
       if (pathname === '/' || pathname === '/analytics' || pathname === '/audit-logs' || pathname === '/appointments' || pathname === '/patient-portal') {
         router.push('/labs');
       }
-    } else if (staff.role === 'RECEPTIONIST') {
+    } else if (staff.role === 'RECEPTIONIST' || staff.role === 'TRIAGE_NURSE') {
       if (pathname === '/analytics' || pathname === '/audit-logs' || pathname === '/patient-portal') {
         router.push('/');
       }
@@ -119,6 +119,9 @@ export default function DashboardLayout({
     }
     if (currentStaff.role === 'LABORATORY_USER') {
       return { title: 'CareSync Laboratory', href: '/labs' };
+    }
+    if (currentStaff.role === 'TRIAGE_NURSE') {
+      return { title: 'CareSync Triage', href: '/' };
     }
     if (currentStaff.role === 'PATIENT') {
       return { title: 'CareSync Portal', href: '/patient-portal' };

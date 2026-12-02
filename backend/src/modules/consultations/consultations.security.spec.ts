@@ -86,6 +86,16 @@ describe('QA-503: Clinical Encounter Security & Role Boundary Suite', () => {
       expect(() => rolesGuard.canActivate(context)).toThrow(ForbiddenException);
     });
 
+    it('should REJECT Triage Nurse attempting to create physician clinical note (403 Forbidden)', () => {
+      const context = createMockContext(UserRole.TRIAGE_NURSE, consultationsController.create);
+      expect(() => rolesGuard.canActivate(context)).toThrow(ForbiddenException);
+    });
+
+    it('should REJECT Triage Nurse attempting to sign & finalize physician note (403 Forbidden)', () => {
+      const context = createMockContext(UserRole.TRIAGE_NURSE, consultationsController.finalize);
+      expect(() => rolesGuard.canActivate(context)).toThrow(ForbiddenException);
+    });
+
     it('should REJECT Laboratory Technician attempting to finalize physician note (403 Forbidden)', () => {
       const context = createMockContext(UserRole.LABORATORY_USER, consultationsController.finalize);
       expect(() => rolesGuard.canActivate(context)).toThrow(ForbiddenException);
