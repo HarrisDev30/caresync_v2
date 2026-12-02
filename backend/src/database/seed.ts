@@ -79,11 +79,13 @@ async function seed() {
   await dataSource.initialize();
   console.log('Connected to PostgreSQL for CareSync seed...');
 
-  // Ensure TRIAGE_NURSE exists in PostgreSQL enum if table was created prior to role addition
-  try {
-    await dataSource.query(`ALTER TYPE "users_role_enum" ADD VALUE IF NOT EXISTS 'TRIAGE_NURSE'`);
-  } catch {
-    // Enum already up-to-date or managed by synchronize
+  // Ensure TRIAGE_NURSE and PATIENT exist in PostgreSQL enum if table was created prior to role additions
+  for (const roleVal of ['TRIAGE_NURSE', 'PATIENT']) {
+    try {
+      await dataSource.query(`ALTER TYPE "users_role_enum" ADD VALUE IF NOT EXISTS '${roleVal}'`);
+    } catch {
+      // Enum already up-to-date or managed by synchronize
+    }
   }
 
   const userRepo = dataSource.getRepository(User);

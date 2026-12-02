@@ -111,7 +111,7 @@ export default function ReceptionistOverviewPage() {
       startTransition(() => {
         loadData();
       });
-      return { success: true };
+      return res;
     }
     return { success: false, error: res.error || 'Registration failed' };
   };

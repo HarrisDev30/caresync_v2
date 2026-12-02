@@ -7,7 +7,7 @@ CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
 -- 1. Create Enums
 DO $$ BEGIN
-    CREATE TYPE user_role_enum AS ENUM ('ADMINISTRATOR', 'PHYSICIAN', 'LABORATORY_USER', 'RECEPTIONIST', 'TRIAGE_NURSE');
+    CREATE TYPE user_role_enum AS ENUM ('ADMINISTRATOR', 'PHYSICIAN', 'LABORATORY_USER', 'RECEPTIONIST', 'TRIAGE_NURSE', 'PATIENT');
 EXCEPTION
     WHEN duplicate_object THEN null;
 END $$;
@@ -75,6 +75,7 @@ CREATE TABLE IF NOT EXISTS users (
     first_name VARCHAR(100) NOT NULL,
     last_name VARCHAR(100) NOT NULL,
     department VARCHAR(100),
+    patient_id UUID,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     session_locked BOOLEAN NOT NULL DEFAULT FALSE,
     last_active_at TIMESTAMPTZ,

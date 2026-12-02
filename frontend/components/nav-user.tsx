@@ -4,8 +4,7 @@ import * as React from "react"
 import {
   ChevronsUpDown,
   Lock,
-  UserCheck,
-  ShieldCheck,
+  LogOut,
 } from "lucide-react"
 
 import {
@@ -15,7 +14,6 @@ import {
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -27,14 +25,13 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar"
-import { Badge } from "@/components/ui/badge"
-import { STAFF_PRESETS } from "@/lib/api"
 import { StaffUser } from "@/types"
 
 export function NavUser({
   user,
   onRoleSelect,
   onLock,
+  onLogout,
 }: {
   user: {
     name: string
@@ -44,6 +41,7 @@ export function NavUser({
   }
   onRoleSelect?: (staff: StaffUser) => void
   onLock?: () => void
+  onLogout?: () => void
 }) {
   const { isMobile } = useSidebar()
   const initials = user.name
@@ -96,29 +94,6 @@ export function NavUser({
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuLabel className="text-[11px] text-muted-foreground uppercase tracking-wider px-2 py-1">
-              Switch Hospital Terminal
-            </DropdownMenuLabel>
-            <DropdownMenuGroup>
-              {STAFF_PRESETS.map((staff) => (
-                <DropdownMenuItem
-                  key={staff.id}
-                  onClick={() => onRoleSelect?.(staff)}
-                  className={`flex items-center justify-between cursor-pointer ${
-                    user.email === staff.email ? "bg-sidebar-accent text-sidebar-accent-foreground font-semibold" : ""
-                  }`}
-                >
-                  <div className="flex flex-col">
-                    <span className="text-xs">{staff.fullName}</span>
-                    <span className="text-[10px] text-muted-foreground">{staff.department}</span>
-                  </div>
-                  <Badge variant="outline" className="text-[10px] font-mono py-0">
-                    {staff.role}
-                  </Badge>
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
             <DropdownMenuItem
               onClick={() => onLock?.()}
               className="text-destructive focus:bg-destructive/10 focus:text-destructive cursor-pointer"
@@ -126,6 +101,15 @@ export function NavUser({
               <Lock className="size-4 mr-2" />
               <span>Lock Workstation (HIPAA)</span>
             </DropdownMenuItem>
+            {onLogout && (
+              <DropdownMenuItem
+                onClick={() => onLogout()}
+                className="cursor-pointer"
+              >
+                <LogOut className="size-4 mr-2 text-muted-foreground" />
+                <span>Sign Out</span>
+              </DropdownMenuItem>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       </SidebarMenuItem>

@@ -36,12 +36,14 @@ interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   currentStaff?: StaffUser
   onRoleSelect?: (staff: StaffUser) => void
   onLock?: () => void
+  onLogout?: () => void
 }
 
 export function AppSidebar({
   currentStaff = STAFF_PRESETS.find((s) => s.role === 'RECEPTIONIST') || STAFF_PRESETS[0],
   onRoleSelect,
   onLock,
+  onLogout,
   ...props
 }: AppSidebarProps) {
   const isPatient = currentStaff.role === 'PATIENT';
@@ -400,6 +402,7 @@ export function AppSidebar({
           }}
           onRoleSelect={onRoleSelect}
           onLock={onLock}
+          onLogout={onLogout}
         />
       </SidebarFooter>
     </Sidebar>

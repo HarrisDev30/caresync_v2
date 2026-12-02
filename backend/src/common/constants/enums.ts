@@ -4,6 +4,7 @@ export enum UserRole {
   LABORATORY_USER = 'LABORATORY_USER',
   RECEPTIONIST = 'RECEPTIONIST',
   TRIAGE_NURSE = 'TRIAGE_NURSE',
+  PATIENT = 'PATIENT',
 }
 
 export enum Gender {

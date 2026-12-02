@@ -2,12 +2,16 @@ import {
   Injectable,
   NotFoundException,
   ConflictException,
+  Optional,
 } from '@nestjs/common';
+import * as crypto from 'crypto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, Like, ILike } from 'typeorm';
 import { Patient } from './entities/patient.entity';
+import { User } from '../users/entities/user.entity';
 import { CreatePatientDto, UpdatePatientDto, PatientSearchQueryDto } from './dto/patient.dto';
 import { CryptoService } from './services/crypto.service';
+import { Argon2Service } from '../auth/services/argon2.service';
 import { UserRole } from '../../common/constants/enums';
 
 @Injectable()
@@ -16,7 +20,19 @@ export class PatientsService {
     @InjectRepository(Patient)
     private readonly patientRepository: Repository<Patient>,
     private readonly cryptoService: CryptoService,
+    @Optional()
+    @InjectRepository(User)
+    private readonly userRepository?: Repository<User>,
+    @Optional()
+    private readonly argon2Service?: Argon2Service,
   ) {}
+
+  private generateTemporaryPassword(): string {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const pick = (len: number) =>
+      Array.from({ length: len }, () => chars[crypto.randomInt(0, chars.length)]).join('');
+    return `CS-${pick(4)}-${pick(4)}`;
+  }
 
   private async generateMrn(): Promise<string> {
     const year = new Date().getFullYear();
@@ -61,6 +77,38 @@ export class PatientsService {
 
     const saved = await this.patientRepository.save(patient);
 
+    let portalCredentials: { email: string; temporaryPassword: string } | undefined;
+    const cleanEmail = dto.email?.trim().toLowerCase();
+    if (
+      cleanEmail &&
+      cleanEmail !== 'patient@example.com' &&
+      this.userRepository &&
+      this.argon2Service
+    ) {
+      const existingUser = await this.userRepository.findOne({ where: { email: cleanEmail } });
+      if (!existingUser) {
+        const temporaryPassword = this.generateTemporaryPassword();
+        const passwordHash = await this.argon2Service.hash(temporaryPassword);
+        await this.userRepository.save(
+          this.userRepository.create({
+            email: cleanEmail,
+            passwordHash,
+            firstName: dto.firstName,
+            lastName: dto.lastName,
+            role: UserRole.PATIENT,
+            department: 'Patient Self-Service Portal',
+            patientId: saved.id,
+            isActive: true,
+            sessionLocked: false,
+          }),
+        );
+        portalCredentials = {
+          email: cleanEmail,
+          temporaryPassword,
+        };
+      }
+    }
+
     return {
       id: saved.id,
       mrn: saved.mrn,
@@ -72,6 +120,7 @@ export class PatientsService {
       maskedNationalId: this.cryptoService.maskNationalId(dto.nationalId),
       knownAllergies: saved.knownAllergies,
       createdAt: saved.createdAt,
+      ...(portalCredentials ? { portalCredentials } : {}),
     };
   }
 

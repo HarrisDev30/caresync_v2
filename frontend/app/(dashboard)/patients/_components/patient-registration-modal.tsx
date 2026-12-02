@@ -13,8 +13,12 @@ import {
   Calendar,
   Stethoscope,
   Heart,
+  Printer,
+  Copy,
+  CheckCircle2,
+  KeyRound,
 } from 'lucide-react';
-import { CreatePatientInput, Gender, BloodType } from '../../../../types';
+import { CreatePatientInput, Gender, BloodType, Patient } from '../../../../types';
 import {
   Dialog,
   DialogContent,
@@ -39,7 +43,12 @@ import { PHYSICIAN_PRESETS } from '@/lib/api';
 interface PatientRegistrationModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (input: CreatePatientInput) => Promise<{ success: boolean; error?: string }>;
+  onSubmit: (input: CreatePatientInput) => Promise<{
+    success: boolean;
+    data?: Patient;
+    portalCredentials?: { email: string; temporaryPassword: string };
+    error?: string;
+  }>;
 }
 
 const COMMON_ALLERGY_PRESETS = [
@@ -62,6 +71,7 @@ export function PatientRegistrationModal({
   const [gender, setGender] = useState<Gender>('Female');
   const [bloodType, setBloodType] = useState<BloodType>('O+');
   const [phoneNumber, setPhoneNumber] = useState('');
+  const [email, setEmail] = useState('');
   const [nationalId, setNationalId] = useState('');
   const [physician, setPhysician] = useState(PHYSICIAN_PRESETS[0]?.name || 'Dr. Sarah Chen, MD');
   const [allergies, setAllergies] = useState('');
@@ -69,6 +79,13 @@ export function PatientRegistrationModal({
 
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [issuedCredentials, setIssuedCredentials] = useState<{
+    patientName: string;
+    mrn: string;
+    email: string;
+    temporaryPassword: string;
+  } | null>(null);
+  const [copiedField, setCopiedField] = useState<'email' | 'password' | null>(null);
 
   const resetForm = () => {
     setFirstName('');
@@ -77,11 +94,14 @@ export function PatientRegistrationModal({
     setGender('Female');
     setBloodType('O+');
     setPhoneNumber('');
+    setEmail('');
     setNationalId('');
     setPhysician(PHYSICIAN_PRESETS[0]?.name || 'Dr. Sarah Chen, MD');
     setAllergies('');
     setEmergencyContact('');
     setErrorMessage(null);
+    setIssuedCredentials(null);
+    setCopiedField(null);
   };
 
   const handleClose = () => {
@@ -138,6 +158,7 @@ export function PatientRegistrationModal({
         bloodType,
         nationalId: nationalId.trim() || undefined,
         phoneNumber: phoneNumber.trim() || '(555) 000-0000',
+        email: email.trim() || undefined,
         primaryPhysician: physician,
         knownAllergies: allergies.trim()
           ? allergies
@@ -150,6 +171,13 @@ export function PatientRegistrationModal({
 
       if (!result.success) {
         setErrorMessage(result.error || 'Failed to register patient in hospital registry.');
+      } else if (result.portalCredentials && result.data) {
+        setIssuedCredentials({
+          patientName: result.data.fullName,
+          mrn: result.data.mrn,
+          email: result.portalCredentials.email,
+          temporaryPassword: result.portalCredentials.temporaryPassword,
+        });
       } else {
         handleClose();
       }
@@ -167,19 +195,25 @@ export function PatientRegistrationModal({
         <DialogHeader className="pb-3 border-b border-border">
           <div className="flex items-center gap-3">
             <div className="size-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center border border-primary/20 shadow-2xs flex-shrink-0">
-              <UserPlus className="size-4.5 text-primary" />
+              {issuedCredentials ? (
+                <CheckCircle2 className="size-4.5 text-primary" />
+              ) : (
+                <UserPlus className="size-4.5 text-primary" />
+              )}
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
                 <DialogTitle className="text-base font-semibold text-foreground">
-                  Register Walk-In Patient
+                  {issuedCredentials ? 'Patient Registered' : 'Register Walk-In Patient'}
                 </DialogTitle>
                 <Badge variant="outline" className="text-[10px] font-mono text-primary bg-primary/10 border-primary/25">
-                  MPI Intake
+                  {issuedCredentials ? 'Portal Access' : 'MPI Intake'}
                 </Badge>
               </div>
               <DialogDescription className="text-xs text-muted-foreground mt-0.5">
-                Record demographic profile and assign attending physician for outpatient admission.
+                {issuedCredentials
+                  ? 'Provide these one-time credentials to the patient to sign in to their portal.'
+                  : 'Record demographic profile and assign attending physician for outpatient admission.'}
               </DialogDescription>
             </div>
           </div>
@@ -193,7 +227,125 @@ export function PatientRegistrationModal({
           </div>
         )}
 
-        {/* Form Body with Grouped Panels */}
+        {/* Form Body or Issued Portal Credentials Card */}
+        {issuedCredentials ? (
+          <div className="space-y-4 text-xs mt-1">
+            {/* Group 1: Patient Summary */}
+            <div className="rounded-xl border border-border bg-muted/40 p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <div className="font-semibold text-foreground flex items-center gap-1.5 text-xs">
+                  <User className="size-3.5 text-muted-foreground" />
+                  <span>Patient Record</span>
+                </div>
+                <Badge variant="outline" className="font-mono text-[10px] text-muted-foreground border-border">
+                  {issuedCredentials.mrn}
+                </Badge>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 pt-1">
+                <div>
+                  <span className="text-[11px] text-muted-foreground block">Patient Name</span>
+                  <span className="font-medium text-foreground text-sm">{issuedCredentials.patientName}</span>
+                </div>
+                <div>
+                  <span className="text-[11px] text-muted-foreground block">Portal URL</span>
+                  <span className="font-mono text-foreground text-sm">/login</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Group 2: Login Credentials */}
+            <div className="rounded-xl border border-border bg-muted/40 p-3.5 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="font-semibold text-foreground flex items-center gap-1.5 text-xs">
+                  <KeyRound className="size-3.5 text-muted-foreground" />
+                  <span>Portal Credentials</span>
+                </div>
+                <span className="text-[11px] text-muted-foreground">Shown once</span>
+              </div>
+
+              <div className="space-y-2.5">
+                <div>
+                  <label className="block text-[11px] font-medium text-muted-foreground mb-1">
+                    Login Email
+                  </label>
+                  <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 py-2">
+                    <span className="font-mono text-xs text-foreground truncate select-all">
+                      {issuedCredentials.email}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(issuedCredentials.email);
+                        setCopiedField('email');
+                        setTimeout(() => setCopiedField(null), 2000);
+                      }}
+                      className="h-6 px-2 text-[11px] gap-1 shrink-0 cursor-pointer text-muted-foreground hover:text-foreground"
+                    >
+                      {copiedField === 'email' ? <Check className="size-3 text-emerald-600" /> : <Copy className="size-3" />}
+                      <span>{copiedField === 'email' ? 'Copied' : 'Copy'}</span>
+                    </Button>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-medium text-muted-foreground mb-1">
+                    Temporary Password
+                  </label>
+                  <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 py-2">
+                    <span className="font-mono font-semibold text-sm tracking-wider text-foreground select-all">
+                      {issuedCredentials.temporaryPassword}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(issuedCredentials.temporaryPassword);
+                        setCopiedField('password');
+                        setTimeout(() => setCopiedField(null), 2000);
+                      }}
+                      className="h-6 px-2 text-[11px] gap-1 shrink-0 cursor-pointer text-muted-foreground hover:text-foreground"
+                    >
+                      {copiedField === 'password' ? <Check className="size-3 text-emerald-600" /> : <Copy className="size-3" />}
+                      <span>{copiedField === 'password' ? 'Copied' : 'Copy'}</span>
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-2 text-[11px] text-muted-foreground px-0.5">
+              <ShieldCheck className="size-3.5 text-muted-foreground shrink-0 mt-0.5" />
+              <span className="leading-relaxed">
+                Print this slip or have the patient take a photo. This temporary password cannot be viewed again after closing.
+              </span>
+            </div>
+
+            <DialogFooter className="pt-3 border-t border-border flex items-center justify-between sm:justify-between">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => window.print()}
+                className="h-8.5 text-xs gap-1.5 cursor-pointer"
+              >
+                <Printer className="size-3.5" />
+                <span>Print Slip</span>
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleClose}
+                className="h-8.5 text-xs cursor-pointer shadow-xs"
+              >
+                Done
+              </Button>
+            </DialogFooter>
+          </div>
+        ) : (
         <form onSubmit={handleSubmit} className="space-y-4 text-xs mt-1">
           {/* Group 1: Demographic Profile */}
           <div className="rounded-xl border border-border bg-muted/40 p-3.5 space-y-3">
@@ -350,6 +502,18 @@ export function PatientRegistrationModal({
 
             <div>
               <label className="block text-xs font-medium text-foreground mb-1">
+                Patient Email <span className="text-[11px] text-muted-foreground font-normal">(for Patient Portal login)</span>
+              </label>
+              <Input
+                type="email"
+                placeholder="e.g. eleanor.vance@email.com (leave blank to auto-generate)"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-foreground mb-1">
                 Emergency Contact & Relation
               </label>
               <Input
@@ -437,6 +601,7 @@ export function PatientRegistrationModal({
             </div>
           </DialogFooter>
         </form>
+        )}
       </DialogContent>
     </Dialog>
   );

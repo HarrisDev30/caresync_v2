@@ -9,7 +9,13 @@ import {
   Moon,
   Sun,
 } from 'lucide-react';
-import { STAFF_PRESETS, getActiveStaffUser, setActiveStaffUser } from '@/lib/api';
+import {
+  STAFF_PRESETS,
+  getActiveStaffUser,
+  setActiveStaffUser,
+  isAuthenticated,
+  logoutSession,
+} from '@/lib/api';
 import { StaffUser } from '@/types';
 import { AppSidebar } from '@/components/app-sidebar';
 import {
@@ -46,12 +52,18 @@ export default function DashboardLayout({
   const pathname = usePathname();
   const router = useRouter();
   const [currentStaff, setCurrentStaff] = useState<StaffUser>(STAFF_PRESETS[0]);
+  const [authChecked, setAuthChecked] = useState(false);
   const [isLocked, setIsLocked] = useState(false);
   const [isDark, setIsDark] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!isAuthenticated()) {
+      router.replace('/login');
+      return;
+    }
     setCurrentStaff(getActiveStaffUser());
+    setAuthChecked(true);
     const savedTheme = localStorage.getItem('caresync_theme');
     if (savedTheme === 'dark' || (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
       setIsDark(true);
@@ -81,6 +93,11 @@ export default function DashboardLayout({
   const triggerToast = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(null), 3000);
+  };
+
+  const handleLogout = async () => {
+    await logoutSession();
+    router.replace('/login');
   };
 
   const handleRoleSelect = async (staff: StaffUser) => {
@@ -161,6 +178,14 @@ function DynamicBreadcrumbPage({ pathname }: { pathname: string }) {
 
   const roleHeader = getRoleHeaderInfo();
 
+  if (!authChecked) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center text-xs text-muted-foreground">
+        Verifying CareSync session...
+      </div>
+    );
+  }
+
   return (
     <SidebarProvider defaultOpen={true}>
       {/* Toast Notification */}
@@ -229,6 +254,7 @@ function DynamicBreadcrumbPage({ pathname }: { pathname: string }) {
         currentStaff={currentStaff}
         onRoleSelect={handleRoleSelect}
         onLock={() => setIsLocked(true)}
+        onLogout={handleLogout}
       />
 
       {/* Official shadcn sidebar-08 Inset Canvas */}

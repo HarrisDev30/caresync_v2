@@ -36,7 +36,12 @@ export class AuthService {
       throw new UnauthorizedException('Invalid email or password');
     }
 
-    const payload = { sub: user.id, email: user.email, role: user.role };
+    const payload = {
+      sub: user.id,
+      email: user.email,
+      role: user.role,
+      ...(user.patientId ? { patientId: user.patientId } : {}),
+    };
     const expiresIn = Number(this.configService.get('JWT_EXPIRATION', 900));
     const accessToken = this.jwtService.sign(payload, { expiresIn });
 
@@ -58,6 +63,7 @@ export class AuthService {
         email: user.email,
         role: user.role,
         fullName: user.fullName,
+        patientId: user.patientId || undefined,
         sessionLocked: false,
       },
     };

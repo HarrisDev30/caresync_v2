@@ -504,6 +504,92 @@ export function getActiveStaffUser(): StaffUser {
   return STAFF_PRESETS[0];
 }
 
+export function isAuthenticated(): boolean {
+  if (typeof window === 'undefined') return false;
+  return Boolean(localStorage.getItem('caresync_token') && localStorage.getItem('caresync_current_user'));
+}
+
+export async function loginWithCredentials(
+  email: string,
+  password: string,
+): Promise<{ success: boolean; user?: StaffUser; error?: string }> {
+  const cleanEmail = email.trim().toLowerCase();
+  if (!cleanEmail || !password) {
+    return { success: false, error: 'Please enter both email and password.' };
+  }
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: cleanEmail, password }),
+    });
+
+    const json = await res.json().catch(() => null);
+
+    if (!res.ok) {
+      return {
+        success: false,
+        error: json?.message || (res.status === 401 ? 'Invalid email or password.' : 'Unable to sign in.'),
+      };
+    }
+
+    const token = json?.data?.accessToken;
+    const apiUser = json?.data?.user;
+
+    if (!token || !apiUser) {
+      return { success: false, error: 'Invalid authentication response from server.' };
+    }
+
+    const preset = STAFF_PRESETS.find((s) => s.email.toLowerCase() === cleanEmail);
+    const staffUser: StaffUser = {
+      id: apiUser.id,
+      email: apiUser.email,
+      fullName: preset?.fullName || apiUser.fullName || cleanEmail,
+      role: apiUser.role,
+      department: preset?.department || 'Clinical Operations',
+      ...(preset?.mrn ? { mrn: preset.mrn } : {}),
+      ...(preset?.patientId ? { patientId: preset.patientId } : {}),
+    };
+
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('caresync_token', token);
+      localStorage.setItem('caresync_token_user_email', staffUser.email);
+      localStorage.setItem('caresync_current_user', JSON.stringify(staffUser));
+      window.dispatchEvent(new Event('caresync_user_changed'));
+    }
+
+    return { success: true, user: staffUser };
+  } catch {
+    return {
+      success: false,
+      error: 'Unable to reach CareSync authentication server. Make sure the backend is running.',
+    };
+  }
+}
+
+export async function logoutSession(): Promise<void> {
+  if (typeof window === 'undefined') return;
+  const token = localStorage.getItem('caresync_token');
+  if (token) {
+    try {
+      await fetch(`${API_BASE_URL}/auth/logout`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+      });
+    } catch {
+      // Ignore network errors during logout cleanup
+    }
+  }
+  localStorage.removeItem('caresync_token');
+  localStorage.removeItem('caresync_token_user_email');
+  localStorage.removeItem('caresync_current_user');
+  window.dispatchEvent(new Event('caresync_user_changed'));
+}
+
 export async function setActiveStaffUser(user: StaffUser): Promise<string | null> {
   if (typeof window === 'undefined') return null;
   localStorage.setItem('caresync_current_user', JSON.stringify(user));
@@ -628,7 +714,14 @@ export async function fetchPatients(searchQuery?: string, bloodTypeFilter?: stri
   return filtered;
 }
 
-export async function createPatient(input: CreatePatientInput): Promise<{ success: boolean; data?: Patient; error?: string }> {
+export async function createPatient(
+  input: CreatePatientInput,
+): Promise<{
+  success: boolean;
+  data?: Patient;
+  portalCredentials?: { email: string; temporaryPassword: string };
+  error?: string;
+}> {
   if (!input.firstName?.trim() || !input.lastName?.trim() || !input.dateOfBirth) {
     return {
       success: false,
@@ -695,7 +788,11 @@ export async function createPatient(input: CreatePatientInput): Promise<{ succes
         createdAt: saved.createdAt || new Date().toISOString(),
       };
       localPatients = [newPatient, ...localPatients];
-      return { success: true, data: newPatient };
+      return {
+        success: true,
+        data: newPatient,
+        portalCredentials: saved.portalCredentials,
+      };
     } else {
       const errJson = await res.json().catch(() => null);
       const errMsg = Array.isArray(errJson?.message)
@@ -1540,19 +1637,68 @@ export const ELEANOR_MEDICATIONS: PatientMedication[] = [
   },
 ];
 
-export async function fetchPatientPortalData(mrn = 'MRN-90214') {
+export async function fetchPatientPortalData(patientIdOrMrn = 'MRN-90214') {
+  const token = await getValidAuthToken();
+  let directPatient: Patient | null = null;
+
+  // If a UUID patientId is provided (e.g. logged-in PATIENT user), fetch directly from /patients/:id
+  if (patientIdOrMrn && /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(patientIdOrMrn) && token) {
+    try {
+      const res = await fetch(`${API_BASE_URL}/patients/${patientIdOrMrn}`, {
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      if (res.ok) {
+        const json = await res.json();
+        const item = json?.data;
+        if (item?.id) {
+          directPatient = {
+            id: item.id,
+            mrn: item.mrn,
+            fullName: item.fullName || `${item.firstName || ''} ${item.lastName || ''}`.trim(),
+            firstName: item.firstName || '',
+            lastName: item.lastName || '',
+            gender: item.gender === 'FEMALE' ? 'Female' : item.gender === 'MALE' ? 'Male' : 'Other / Intersex',
+            dateOfBirth: item.dateOfBirth,
+            age: calculateAge(item.dateOfBirth),
+            bloodType: (item.bloodType as Patient['bloodType']) || 'O+',
+            phone: item.phone || item.phoneNumber || item.maskedPhone || '(555) 000-0000',
+            status: 'Active',
+            primaryPhysician: 'Dr. Sarah Chen, MD',
+            allergies: item.knownAllergies || [],
+            emergencyContact: item.emergencyContactName || 'Emergency Contact on File',
+            createdAt: item.createdAt,
+          };
+        }
+      }
+    } catch {
+      // Fallback below
+    }
+  }
+
   const [allPatients, allAppointments, allLabs] = await Promise.all([
-    fetchPatients(),
+    directPatient ? Promise.resolve([directPatient]) : fetchPatients(),
     fetchAppointments(),
     fetchLabOrders(),
   ]);
 
-  const patient = allPatients.find((p) => p.mrn === mrn) || allPatients[0];
+  const patient =
+    directPatient ||
+    allPatients.find((p) => p.id === patientIdOrMrn || p.mrn === patientIdOrMrn) ||
+    allPatients[0];
+
+  const isEleanorFallback = !directPatient && (!patient || patient.mrn === 'MRN-90214');
   const appointments = allAppointments.filter(
-    (a) => a.mrn === mrn || (patient && a.patientId === patient.id) || a.patientName.includes('Eleanor'),
+    (a) =>
+      (patient && (a.patientId === patient.id || a.mrn === patient.mrn)) ||
+      (isEleanorFallback && a.patientName.includes('Eleanor')),
   );
   const labOrders = allLabs.filter(
-    (l) => l.mrn === mrn || (patient && l.patientId === patient.id) || l.patientName.includes('Eleanor'),
+    (l) =>
+      (patient && (l.patientId === patient.id || l.mrn === patient.mrn)) ||
+      (isEleanorFallback && l.patientName.includes('Eleanor')),
   );
 
   return {

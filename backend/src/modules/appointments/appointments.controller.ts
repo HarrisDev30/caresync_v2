@@ -13,8 +13,10 @@ import { ApiTags, ApiOperation, ApiBearerAuth, ApiResponse } from '@nestjs/swagg
 import { AppointmentsService } from './appointments.service';
 import { CreateAppointmentDto, UpdateAppointmentDto, AppointmentQueryDto } from './dto/appointment.dto';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { AuditedAction } from '../../common/decorators/audit.decorator';
 import { UserRole, AuditAction } from '../../common/constants/enums';
+import { User } from '../users/entities/user.entity';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { SessionLockGuard } from '../../common/guards/session-lock.guard';
@@ -41,9 +43,12 @@ export class AppointmentsController {
   }
 
   @Get()
-  @Roles(UserRole.ADMINISTRATOR, UserRole.RECEPTIONIST, UserRole.PHYSICIAN, UserRole.TRIAGE_NURSE)
+  @Roles(UserRole.ADMINISTRATOR, UserRole.RECEPTIONIST, UserRole.PHYSICIAN, UserRole.TRIAGE_NURSE, UserRole.PATIENT)
   @ApiOperation({ summary: 'Filter and list appointments' })
-  async findAll(@Query() query: AppointmentQueryDto) {
+  async findAll(@Query() query: AppointmentQueryDto, @CurrentUser() user: User) {
+    if (user.role === UserRole.PATIENT) {
+      query.patientId = user.patientId;
+    }
     const data = await this.appointmentsService.findAll(query);
     return {
       statusCode: 200,

@@ -93,7 +93,7 @@ export default function PatientsPage() {
       startTransition(() => {
         loadPatients(searchQuery, bloodTypeFilter);
       });
-      return { success: true };
+      return res;
     } else {
       showToast('error', res.error || 'Failed to register patient in hospital registry.');
       return { success: false, error: res.error };

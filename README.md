@@ -1,4 +1,4 @@
-﻿# CareSync — Healthcare Coordination Platform
+# CareSync — Healthcare Coordination Platform
 
 CareSync is an enterprise-grade multi-specialty healthcare coordination system designed to unify clinical encounters, diagnostics, and patient management into a secure, HIPAA-aligned platform.
 

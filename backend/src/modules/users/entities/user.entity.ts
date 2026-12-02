@@ -38,6 +38,9 @@ export class User {
   @Column({ type: 'varchar', length: 100, nullable: true })
   department?: string;
 
+  @Column({ type: 'uuid', nullable: true, name: 'patient_id' })
+  patientId?: string;
+
   @Column({ type: 'boolean', default: true, name: 'is_active' })
   isActive: boolean;
 

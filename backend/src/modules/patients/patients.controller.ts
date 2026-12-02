@@ -9,6 +9,7 @@ import {
   Query,
   UseGuards,
   ParseUUIDPipe,
+  ForbiddenException,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiResponse } from '@nestjs/swagger';
 import { PatientsService } from './patients.service';
@@ -68,6 +69,7 @@ export class PatientsController {
     UserRole.PHYSICIAN,
     UserRole.LABORATORY_USER,
     UserRole.TRIAGE_NURSE,
+    UserRole.PATIENT,
   )
   @AuditedAction({ action: AuditAction.PATIENT_RECORD_VIEWED, resource: 'patients' })
   @ApiOperation({ summary: 'Get patient profile with role-based masking' })
@@ -75,6 +77,9 @@ export class PatientsController {
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: User,
   ) {
+    if (user.role === UserRole.PATIENT && user.patientId !== id) {
+      throw new ForbiddenException('Patients may only access their own medical record.');
+    }
     const data = await this.patientsService.findById(id, user.role);
     return {
       statusCode: 200,

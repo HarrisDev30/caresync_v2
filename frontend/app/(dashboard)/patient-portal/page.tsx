@@ -22,6 +22,7 @@ import {
   fetchPatientPortalData,
   fetchConsultations,
   getStoredDischargeSummary,
+  getActiveStaffUser,
 } from '@/lib/api';
 import {
   Patient,
@@ -70,9 +71,11 @@ function PatientPortalContent() {
     async function load() {
       setLoading(true);
       try {
+        const activeUser = getActiveStaffUser();
+        const targetId = activeUser.patientId || activeUser.mrn || 'MRN-90214';
         const [portalData, conNotes] = await Promise.all([
-          fetchPatientPortalData('MRN-90214'),
-          fetchConsultations('p-1'),
+          fetchPatientPortalData(targetId),
+          fetchConsultations(activeUser.patientId || 'p-1'),
         ]);
         setData(portalData);
         setConsultations(conNotes);

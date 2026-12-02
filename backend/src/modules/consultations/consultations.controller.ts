@@ -50,13 +50,15 @@ export class ConsultationsController {
   }
 
   @Get()
-  @Roles(UserRole.PHYSICIAN, UserRole.ADMINISTRATOR)
+  @Roles(UserRole.PHYSICIAN, UserRole.ADMINISTRATOR, UserRole.PATIENT)
   @ApiOperation({ summary: 'List consultations filtered by patient or physician' })
   async findAll(
+    @CurrentUser() user: User,
     @Query('patientId') patientId?: string,
     @Query('physicianId') physicianId?: string,
   ) {
-    const data = await this.consultationsService.findAll(patientId, physicianId);
+    const effectivePatientId = user.role === UserRole.PATIENT ? user.patientId : patientId;
+    const data = await this.consultationsService.findAll(effectivePatientId, physicianId);
     return {
       statusCode: 200,
       data,
